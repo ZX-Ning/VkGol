@@ -149,7 +149,6 @@ void RenderApp::resetGOL(uint32_t size) {
 
     std::bernoulli_distribution aliveDistribution(0.1);
     std::vector<int8_t> initialData(static_cast<size_t>(golSize) * golSize);
-#pragma omp parallel for
     for (int8_t& cell : initialData) {
         cell = aliveDistribution(randomGenerator()) ? 1 : 0;
     }
