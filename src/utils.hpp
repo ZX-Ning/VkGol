@@ -1,5 +1,6 @@
 #ifndef UTILS_HPP
 #define UTILS_HPP
+#include <format>
 
 #include <array>
 #include <cmath>

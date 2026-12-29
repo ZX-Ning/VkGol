@@ -1,0 +1,4 @@
+[submodule "learn_vulkan"]
+	path = learn_vulkan
+	url = https://github.com/ZX-Ning/learn_vulkan.git
+	branch = main

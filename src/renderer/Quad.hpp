@@ -1,8 +1,8 @@
-#ifndef VERTEX_HPP
-#define VERTEX_HPP
-
+#ifndef QUAD_HPP
+#define QUAD_HPP
 #include <glm/fwd.hpp>
 #include <glm/glm.hpp>
+#include <vector>
 #include <vulkan/vulkan.hpp>
 #include <vulkan/vulkan_structs.hpp>
 

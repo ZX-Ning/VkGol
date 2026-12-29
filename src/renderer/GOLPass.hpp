@@ -1,38 +1,31 @@
-#ifndef GOLPASS_HPP
-#define GOLPASS_HPP
+#pragma once
+#include "core/BindingLayout.hpp"
+#include "core/Texture.hpp"
+#include "core/VulkanContext.hpp"
 
-#include <array>
-#include <cstdint>
-#include <memory>
-#include <span>
-
-#include <vulkan/vulkan_raii.hpp>
-
-struct Pipeline;
-struct Texture;
-struct StaticBuffer;
-struct VulkanContext;
-
-struct GOLPass {
-private:
-    vk::raii::PipelineLayout pipelineLayout{nullptr};
-    vk::raii::DescriptorSetLayout setLayout{nullptr};
-    std::array<vk::raii::DescriptorSet, 2> bindingSets{nullptr, nullptr};
-    std::shared_ptr<Pipeline> updatePipe;
-    std::shared_ptr<Texture> targetTexture;
-    std::shared_ptr<StaticBuffer> golData[2];
-    uint32_t golSize;
-    int current = 0;
-    bool firstUpdate = true;
-    bool targetInitialized = false;
-
+class GOLPass {
 public:
-    explicit GOLPass(const VulkanContext& ctx, uint32_t golSize);
-    void record(vk::raii::CommandBuffer& cmd);
-    void initGOLData(const VulkanContext& ctx, std::span<const int8_t> data);
-    const Texture& getTexture() const {
-        return *targetTexture;
+    GOLPass(const vkc::VulkanContext& ctx, uint32_t size, std::span<const uint8_t> initial);
+    void record(vk::raii::CommandBuffer& cmd) const;
+    void submitted() {
+        current ^= 1;
+        initialized = true;
     }
-};
+    const vkc::Buffer& board() const {
+        return buffers[current];
+    }
+    const vkc::Texture& getTexture() const {
+        return texture;
+    }
 
-#endif // GOLPASS_HPP
+private:
+    uint32_t size;
+    unsigned current = 0;
+    bool initialized = false;
+    vkc::Buffer buffers[2];
+    vkc::Texture texture;
+    vkc::BindingLayout layout;
+    vk::raii::DescriptorSet sets[2];
+    vk::raii::PipelineLayout pipelineLayout{nullptr};
+    vk::raii::Pipeline pipeline{nullptr};
+};

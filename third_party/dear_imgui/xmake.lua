@@ -1,4 +1,4 @@
-add_requires("vulkan-headers", "libsdl3", {system = false})
+add_requires("vulkan-headers", {system = false})
 
 target("imgui_vulkan_sdl3", function () 
     set_kind("object")

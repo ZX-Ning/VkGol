@@ -7,16 +7,14 @@
 
 #include "AppState.hpp"
 #include "Consts.hpp"
-#include "WindowApp.hpp"
-#include "core/Swapchain.hpp"
 #include "core/VulkanContext.hpp"
+#include "core/RenderPipeline.hpp"
+#include "presentation/Window.hpp"
 
-void ImguiApp::initImguiForVk(
-    WindowApp& windowApp,
-    const VulkanContext& context,
-    vk::Format format,
-    uint32_t imageCount
-) {
+void ImguiApp::initImguiForVk(vkc::Window& windowApp,
+                              const vkc::VulkanContext& context,
+                              vk::Format format,
+                              uint32_t imageCount) {
     ImGuiIO* imguiIo = &ImGui::GetIO();
     imguiIo->ConfigFlags |= ImGuiConfigFlags_IsSRGB;
     // imguiIo->IniFilename = NULL;
@@ -28,11 +26,7 @@ void ImguiApp::initImguiForVk(
     fontcfg.PixelSnapH = true;
     fontcfg.PixelSnapV = true;
     fontcfg.RasterizerDensity = 0.86f;
-    imguiIo->Fonts->AddFontFromFileTTF(
-        Consts::FONT,
-        16.f,
-        &fontcfg
-    );
+    imguiIo->Fonts->AddFontFromFileTTF(Consts::FONT, 16.f, &fontcfg);
     ImGuiStyle* style = &ImGui::GetStyle();
 
     // set style
@@ -42,7 +36,7 @@ void ImguiApp::initImguiForVk(
     style->WindowPadding = {8, 5};
     style->FramePadding = {3, 2};
     auto [scaleType, scale] = windowApp.getScale();
-    if (scaleType == WindowApp::WINDOWS_OR_X11) {
+    if (scaleType == vkc::Window::WINDOWS_OR_X11) {
         style->FontScaleDpi = scale;
         style->ScaleAllSizes(scale);
     }
@@ -50,48 +44,35 @@ void ImguiApp::initImguiForVk(
     vk::PipelineRenderingCreateInfoKHR pipelineInfo{
         .colorAttachmentCount = 1,
         .pColorAttachmentFormats = &format,
-        .depthAttachmentFormat = vk::Format::eD32Sfloat
     };
 
-    auto vert = readFile(Consts::SHADER_IMGUI_VERT_PATH);
-    vk::ShaderModuleCreateInfo vertInfo{
-        .codeSize = getVectorSize(vert),
-        .pCode = reinterpret_cast<uint32_t*>(vert.data())
-    };
-    auto frag = readFile(Consts::SHADER_IMGUI_FRAG_PATH);
-    vk::ShaderModuleCreateInfo fragInfo{
-        .codeSize = getVectorSize(frag),
-        .pCode = reinterpret_cast<uint32_t*>(frag.data())
-    };
+    const auto vert = vkc::decodeSpirv(readFile(Consts::SHADER_IMGUI_VERT_PATH));
+    const auto frag = vkc::decodeSpirv(readFile(Consts::SHADER_IMGUI_FRAG_PATH));
+    const vk::ShaderModuleCreateInfo vertInfo{.codeSize = getVectorSize(vert), .pCode = vert.data()};
+    const vk::ShaderModuleCreateInfo fragInfo{.codeSize = getVectorSize(frag), .pCode = frag.data()};
 
-    ImGui_ImplVulkan_InitInfo initInfo{
-        .ApiVersion = VK_API_VERSION_1_3,
-        .Instance = *context.instance,
-        .PhysicalDevice = *context.physicalDevice,
-        .Device = *context.device,
-        .QueueFamily = context.queueFamilyIndex,
-        .Queue = *context.queue,
-        .DescriptorPoolSize = 0xff,
-        .MinImageCount = imageCount,
-        .ImageCount = imageCount,
-        .PipelineInfoMain = {
-            .PipelineRenderingCreateInfo = *pipelineInfo,
-        },
-        .UseDynamicRendering = true,
-        .CustomShaderVertCreateInfo = vertInfo,
-        .CustomShaderFragCreateInfo = fragInfo
-    };
+    ImGui_ImplVulkan_InitInfo initInfo{};
+    initInfo.ApiVersion = VK_API_VERSION_1_3;
+    initInfo.Instance = *context.instance();
+    initInfo.PhysicalDevice = *context.physicalDevice();
+    initInfo.Device = *context.device();
+    initInfo.QueueFamily = context.queueFamilyIndex();
+    initInfo.Queue = *context.queue();
+    initInfo.DescriptorPoolSize = 0xff;
+    initInfo.MinImageCount = imageCount;
+    initInfo.ImageCount = imageCount;
+    initInfo.PipelineInfoMain.PipelineRenderingCreateInfo = *pipelineInfo;
+    initInfo.UseDynamicRendering = true;
+    initInfo.CustomShaderVertCreateInfo = vertInfo;
+    initInfo.CustomShaderFragCreateInfo = fragInfo;
 
     ImGui_ImplVulkan_LoadFunctions(
         VK_API_VERSION_1_3,
         [](const char* name, void* data) {
-            auto instance =
-                reinterpret_cast<const vk::raii::Instance*>(data);
-            return instance
-                ->getDispatcher()
-                ->vkGetInstanceProcAddr(**instance, name);
+            auto instance = reinterpret_cast<const vk::raii::Instance*>(data);
+            return instance->getDispatcher()->vkGetInstanceProcAddr(**instance, name);
         },
-        (void*)(&context.instance)  // using c-style cast for const + reinterpret cast
+        (void*)(&context.instance())  // using c-style cast for const + reinterpret cast
     );
 
     ImGui_ImplVulkan_Init(&initInfo);
@@ -106,7 +87,8 @@ ImDrawData* ImguiApp::drawImgui(AppState& state) {
         ImGui::Begin("Game of Life");
         ImGui::ColorEdit3("Background", state.clearColor.data());
         int newGolSize = state.golSize;
-        if (ImGui::SliderInt("GOL Size", &newGolSize, 16, 1<<14)) {
+        if (ImGui::SliderInt(
+                "GOL Size", &newGolSize, 16, 1 << 14, "%d", ImGuiSliderFlags_AlwaysClamp)) {
             if (newGolSize > state.golSize) {
                 state.golSize = ((newGolSize + 15) / 16) * 16;
             }
@@ -131,22 +113,34 @@ bool ImguiApp::wantMouse() {
 
 void ImguiApp::renderVk(ImDrawData* drawData, vk::raii::CommandBuffer& cmd) {
     ImGui_ImplVulkan_RenderDrawData(drawData, *cmd);
-    ;
 }
 
-ImguiApp::ImguiApp(WindowApp& window, VulkanContext& context, SwapChain& swapChain) {
+ImguiApp::ImguiApp(vkc::Window& window,
+                   vkc::VulkanContext& context,
+                   vk::Format format,
+                   uint32_t count)
+    : colorFormat(format) {
     initForSdl(window);
-    initImguiForVk(window, context, swapChain.surfaceFormat.format, swapChain.images.size());
+    initImguiForVk(window, context, format, count);
 }
 
-void ImguiApp::initForSdl(WindowApp& windowApp) {
+void ImguiApp::initForSdl(vkc::Window& windowApp) {
     ImGui::CreateContext();
     if (!ImGui_ImplSDL3_InitForVulkan(windowApp.getWindowPtr())) {
         throw std::runtime_error("Failed to init IMGUI for SDL3");
     }
-    windowApp.eventCallback = [](const SDL_Event& event) {
-        ImGui_ImplSDL3_ProcessEvent(&event);
-    };
+}
+
+void ImguiApp::setColorFormat(vk::Format format) {
+    if (colorFormat == format) {
+        return;
+    }
+    colorFormat = format;
+    vk::PipelineRenderingCreateInfo rendering{.colorAttachmentCount = 1,
+                                              .pColorAttachmentFormats = &colorFormat};
+    ImGui_ImplVulkan_PipelineInfo info{};
+    info.PipelineRenderingCreateInfo = *rendering;
+    ImGui_ImplVulkan_CreateMainPipeline(&info);
 }
 
 ImguiApp::~ImguiApp() {

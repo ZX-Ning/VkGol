@@ -1,70 +1,32 @@
-#ifndef RENDER_HPP
-#define RENDER_HPP
-
-#include <cstdint>
-#include <memory>
-#include <vector>
-
-#include <vulkan/vulkan_raii.hpp>
-
-#include "../utils.hpp"
-#include "FrameContext.hpp"
+#pragma once
+#include "GOLPass.hpp"
+#include "presentation/Presenter.hpp"
 
 struct AppState;
-struct GOLPass;
 struct ImguiApp;
-struct Pipeline;
-struct StaticBuffer;
-struct SurfaceImage;
-struct SwapChain;
-struct VulkanContext;
-struct WindowApp;
+struct ImDrawData;
 
-struct RenderApp {
-private:
-    AppState& state;
-    VulkanContext& context;
-    WindowApp& windowApp;
-    SwapChain& swapChain;
-    ImguiApp& imgui;
-
-    std::unique_ptr<GOLPass> golPass;
-    vk::raii::DescriptorSetLayout textureSetLayout{nullptr};
-    vk::raii::PipelineLayout pipelineLayout{nullptr};
-    vk::raii::DescriptorSet textureSet{nullptr};
-    std::shared_ptr<Pipeline> renderPipeline;
-    std::shared_ptr<StaticBuffer> quadVertexBuffer;
-
-    std::vector<FrameContext> frames;
-    uint32_t frameIndex = 0;
-    uint32_t golSize = 64;
-
-    void init();
-    void resetGOL(uint32_t size);
-    void updateGOLTextureDescriptor();
-    void recreateSwapChainResources(Size2D<uint32_t> size);
-    void record(
-        vk::raii::CommandBuffer& cmd,
-        SurfaceImage& target,
-        vk::Extent2D extent
-    );
-
+class RenderApp {
 public:
-    bool framebufferResized = false;
-
-    RenderApp(
-        AppState& state,
-        VulkanContext& context,
-        WindowApp& windowApp,
-        SwapChain& swapChain,
-        ImguiApp& imgui
-    );
-    ~RenderApp();
-
-    void run();
+    RenderApp(AppState& state,
+              const vkc::VulkanContext& context,
+              vkc::Presenter& presenter,
+              ImguiApp& imgui);
     void drawFrame();
 
-    DISABLE_COPY(RenderApp)
+private:
+    void resetGOL(uint32_t size);
+    void setColorFormat(vk::Format format);
+    void record(const vkc::PresentFrame& frame, ImDrawData* ui);
+    AppState& state;
+    const vkc::VulkanContext& context;
+    vkc::Presenter& presenter;
+    ImguiApp& imgui;
+    std::unique_ptr<GOLPass> golPass;
+    vkc::Buffer quadVertexBuffer;
+    vk::raii::DescriptorSetLayout textureSetLayout{nullptr};
+    vk::raii::DescriptorSet textureSet{nullptr};
+    vk::raii::PipelineLayout pipelineLayout{nullptr};
+    vk::raii::Pipeline renderPipeline{nullptr};
+    vk::Format colorFormat = vk::Format::eUndefined;
 };
-
-#endif  // RENDER_HPP

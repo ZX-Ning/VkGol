@@ -9,28 +9,28 @@
 
 #include "utils.hpp"
 
-struct WindowApp;
+namespace vkc {
+struct Window;
+class VulkanContext;
+}  // namespace vkc
 struct AppState;
-struct VulkanContext;
-struct Scene;
-struct SwapChain;
-struct SDL_Window;
+
 namespace vk::raii {
 class CommandBuffer;
 }
 
 struct ImguiApp {
-    explicit ImguiApp(WindowApp& window, VulkanContext& context, SwapChain& swapChain);
-    void initForSdl(WindowApp& windowApp);
-    static constexpr int FPS_UPDATE_INTERVAL_MS = 200;
-    uint64_t lastShowFpsTime;
-    float lastframeTime;
-    void initImguiForVk(
-        WindowApp& windowApp,
-        const VulkanContext& context,
-        vk::Format format,
-        uint32_t imageCount
-    );
+    explicit ImguiApp(vkc::Window& window,
+                      vkc::VulkanContext& context,
+                      vk::Format format,
+                      uint32_t count);
+    void initForSdl(vkc::Window& windowApp);
+    vk::Format colorFormat;
+    void setColorFormat(vk::Format format);
+    void initImguiForVk(vkc::Window& windowApp,
+                        const vkc::VulkanContext& context,
+                        vk::Format format,
+                        uint32_t imageCount);
     ImDrawData* drawImgui(AppState& state);
     bool wantMouse();
     void renderVk(ImDrawData* drawData, vk::raii::CommandBuffer& cmd);
