@@ -16,7 +16,13 @@ xmake build learn_vulkan
 xmake run learn_vulkan
 ```
 
+Scroll outside the controls to zoom around the pointer. Drag **Center X** and **Center Y** to place a board location at the center of the window. Coordinates are in cells from the board center, with positive X to the right and positive Y up. **Zoom** changes magnification around that center. Ctrl-click a value to type it directly.
+
+**Reset View** fits the board without restarting the simulation. Resizing the window or resetting the same grid preserves the view. Changing the grid dimensions and clicking **Reset** fits the new board to the window.
+
 Press Esc to toggle the controls. Enter the grid width and height independently and click Reset to start a new random board. Precompiled shaders are included. To rebuild them with Slang, run `(cd shaders && sh compile.sh)`.
+
+Run the camera transform and zoom tests with `xmake build camera_test && xmake run camera_test`.
 
 Run the two-generation GPU readback test without a window using `xmake build blinker && xmake run blinker`.
 

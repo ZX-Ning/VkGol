@@ -4,6 +4,7 @@
 #include <glm/glm.hpp>
 #include <unordered_map>
 
+#include "Camera2D.hpp"
 #include "utils.hpp"
 
 struct Scene;
@@ -18,6 +19,7 @@ struct States {
         glm::fvec2 lastMousePos;
         int mouseState{0};
     } inputs;
+    Camera2D camera;
     glm::ivec2 golSize{64, 64};
     bool resetGOLRequested{false};
     bool showImGui{true};

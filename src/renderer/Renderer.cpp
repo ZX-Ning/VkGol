@@ -1,6 +1,5 @@
 #include "Renderer.hpp"
 
-#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <glm/glm.hpp>
@@ -21,8 +20,6 @@
 
 namespace {
 
-constexpr float QUAD_EXTENT_RATIO = 0.95f;
-
 std::mt19937& randomGenerator() {
     static std::random_device rd;
     static std::mt19937 generator(rd());
@@ -38,18 +35,6 @@ vk::Viewport makeViewport(vk::Extent2D extent) {
         0.0f,
         1.0f
     };
-}
-
-glm::mat4 makeBoardTransform(vk::Extent2D extent, vk::Extent2D board) {
-    const float width = static_cast<float>(extent.width);
-    const float height = static_cast<float>(extent.height);
-    const float cellSize = QUAD_EXTENT_RATIO *
-                           std::min(width / board.width, height / board.height);
-
-    glm::mat4 transform{1.0f};
-    transform[0][0] = board.width * cellSize / width;
-    transform[1][1] = board.height * cellSize / height;
-    return transform;
 }
 
 }  // namespace
@@ -136,6 +121,9 @@ void Renderer::resetGOL() {
     for (uint8_t& cell : initialData) {
         cell = aliveDistribution(randomGenerator()) ? 1 : 0;
     }
+    if (golPass && golPass->extent() != board) {
+        state.camera.reset();
+    }
     golPass = std::make_unique<GOLPass>(context, board, initialData);
     const auto& golTexture = golPass->getTexture();
     const vk::DescriptorImageInfo imageInfo{
@@ -183,7 +171,11 @@ void Renderer::record(const vkc::PresentFrame& frame, ImDrawData* ui) {
         vk::PipelineBindPoint::eGraphics, *pipelineLayout, 0, {*textureSet}, {}
     );
 
-    const glm::mat4 transform = makeBoardTransform(extent, golPass->extent());
+    const auto board = golPass->extent();
+    // shader.slang is compiled with -matrix-layout-row-major.
+    const glm::mat4 transform = glm::transpose(state.camera.transform(
+        {extent.width, extent.height}, {board.width, board.height}
+    ));
     cmd.pushConstants(
         *pipelineLayout,
         vk::ShaderStageFlagBits::eVertex,
@@ -197,7 +189,7 @@ void Renderer::record(const vkc::PresentFrame& frame, ImDrawData* ui) {
 }
 
 void Renderer::drawFrame() {
-    auto* ui = imgui.drawImgui(state);
+    auto* ui = imgui.drawImgui(state, golPass->extent());
     if (state.resetGOLRequested) {
         context.device().waitIdle();
         resetGOL();

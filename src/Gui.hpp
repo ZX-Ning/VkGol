@@ -37,7 +37,7 @@ struct Gui {
         vk::Format format,
         uint32_t imageCount
     );
-    ImDrawData* drawImgui(States& state);
+    ImDrawData* drawImgui(States& state, vk::Extent2D board);
     bool wantMouse();
     void renderVk(ImDrawData* drawData, vk::raii::CommandBuffer& cmd);
     ~Gui();

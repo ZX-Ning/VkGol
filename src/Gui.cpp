@@ -90,18 +90,59 @@ void Gui::initImguiForVk(
     ImGui_ImplVulkan_Init(&initInfo);
 }
 
-ImDrawData* Gui::drawImgui(States& state) {
+ImDrawData* Gui::drawImgui(States& state, vk::Extent2D board) {
     ImGui_ImplSDL3_NewFrame();
     ImGui_ImplVulkan_NewFrame();
     ImGui::NewFrame();
+
+    auto& camera = state.camera;
+    const auto& io = ImGui::GetIO();
+    if (io.MouseWheel != 0.0f && !wantMouse() && ImGui::IsMousePosValid()) {
+        const glm::vec2 dpi{io.DisplayFramebufferScale.x, io.DisplayFramebufferScale.y};
+        const glm::vec2 size{io.DisplaySize.x, io.DisplaySize.y};
+        const glm::uvec2 viewport{glm::round(size * dpi)};
+        if (viewport.x && viewport.y) {
+            const glm::vec2 cursor{io.MousePos.x, io.MousePos.y};
+            camera.zoomAt(
+                io.MouseWheel, cursor * dpi, viewport, {board.width, board.height}
+            );
+        }
+    }
 
     if (state.showImGui) {
         ImGui::Begin("Game of Life");
         ImGui::ColorEdit3("Background", state.clearColor.data());
         int& width = state.golSize.x;
         int& height = state.golSize.y;
-        ImGui::InputInt("Width", &width);
-        ImGui::InputInt("Height", &height);
+        const auto dimension = [&](const char* label, int& value, int other) {
+            ImGui::PushID(label);
+            const auto& style = ImGui::GetStyle();
+            const float buttonWidth = ImGui::CalcTextSize("×2").x +
+                                      2 * style.FramePadding.x;
+            const float inputWidth = ImGui::CalcItemWidth() -
+                                     2 * (buttonWidth + style.ItemInnerSpacing.x);
+            ImGui::SetNextItemWidth(std::max(inputWidth, ImGui::GetFrameHeight()));
+            ImGui::InputInt("##value", &value, 0, 0);
+            ImGui::SameLine(0, style.ItemInnerSpacing.x);
+            ImGui::BeginDisabled(value <= 1);
+            if (ImGui::Button("÷2", {buttonWidth, 0})) {
+                value /= 2;
+            }
+            ImGui::EndDisabled();
+            ImGui::SameLine(0, style.ItemInnerSpacing.x);
+            const bool canDouble = value > 0 && uint32_t(value) <= maxSide / 2 &&
+                                   (other <= 0 || uint64_t(value) * 2 * other <= maxCells);
+            ImGui::BeginDisabled(!canDouble);
+            if (ImGui::Button("×2", {buttonWidth, 0})) {
+                value *= 2;
+            }
+            ImGui::EndDisabled();
+            ImGui::SameLine(0, style.ItemInnerSpacing.x);
+            ImGui::TextUnformatted(label);
+            ImGui::PopID();
+        };
+        dimension("Width", width, height);
+        dimension("Height", height, width);
         const bool valid = width > 0 && height > 0 &&
                            uint32_t(width) <= maxSide && uint32_t(height) <= maxSide &&
                            uint64_t(width) * height <= maxCells;
@@ -113,6 +154,22 @@ ImDrawData* Gui::drawImgui(States& state) {
             state.resetGOLRequested = true;
         }
         ImGui::EndDisabled();
+
+        ImGui::SeparatorText("Camera");
+        ImGui::TextDisabled("Cells from center (+X right, +Y up)");
+        ImGui::DragFloat("Center X", &camera.center.x, 0.1f);
+        ImGui::DragFloat("Center Y", &camera.center.y, 0.1f);
+        float zoom = camera.zoomFactor();
+        if (ImGui::SliderFloat(
+                "Zoom", &zoom, Camera2D::MIN_ZOOM, Camera2D::MAX_ZOOM, "%.3fx",
+                ImGuiSliderFlags_Logarithmic | ImGuiSliderFlags_AlwaysClamp |
+                    ImGuiSliderFlags_NoRoundToFormat
+            )) {
+            camera.setZoom(zoom);
+        }
+        if (ImGui::Button("Reset View")) {
+            camera.reset();
+        }
         ImGui::End();
     }
 
