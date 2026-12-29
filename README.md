@@ -16,7 +16,7 @@ xmake build learn_vulkan
 xmake run learn_vulkan
 ```
 
-Press Esc to toggle the controls. Select a grid size and click Reset to start a new random board. Precompiled shaders are included. To rebuild them with Slang, run `(cd shaders && sh compile.sh)`.
+Press Esc to toggle the controls. Enter the grid width and height independently and click Reset to start a new random board. Precompiled shaders are included. To rebuild them with Slang, run `(cd shaders && sh compile.sh)`.
 
 Run the two-generation GPU readback test without a window using `xmake build blinker && xmake run blinker`.
 

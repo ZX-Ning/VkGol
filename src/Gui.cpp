@@ -3,6 +3,7 @@
 #include <backends/imgui_impl_sdl3.h>
 #include <backends/imgui_impl_vulkan.h>
 
+#include <algorithm>
 #include <vulkan/vulkan_raii.hpp>
 
 #include "States.hpp"
@@ -97,26 +98,21 @@ ImDrawData* Gui::drawImgui(States& state) {
     if (state.showImGui) {
         ImGui::Begin("Game of Life");
         ImGui::ColorEdit3("Background", state.clearColor.data());
-        int newGolSize = state.golSize;
-        if (ImGui::SliderInt(
-                "GOL Size",
-                &newGolSize,
-                16,
-                1 << 14,
-                "%d",
-                ImGuiSliderFlags_AlwaysClamp
-            )) {
-            if (newGolSize > state.golSize) {
-                state.golSize = ((newGolSize + 15) / 16) * 16;
-            }
-            else if (newGolSize < state.golSize) {
-                state.golSize = (newGolSize / 16) * 16;
-            }
+        int& width = state.golSize.x;
+        int& height = state.golSize.y;
+        ImGui::InputInt("Width", &width);
+        ImGui::InputInt("Height", &height);
+        const bool valid = width > 0 && height > 0 &&
+                           uint32_t(width) <= maxSide && uint32_t(height) <= maxSide &&
+                           uint64_t(width) * height <= maxCells;
+        if (!valid) {
+            ImGui::Text("Each side: 1 to %u, max cells: %u", maxSide, maxCells);
         }
-        ImGui::Text("Grid: %d x %d", state.golSize, state.golSize);
+        ImGui::BeginDisabled(!valid);
         if (ImGui::Button("Reset")) {
             state.resetGOLRequested = true;
         }
+        ImGui::EndDisabled();
         ImGui::End();
     }
 
@@ -139,6 +135,9 @@ Gui::Gui(
     uint32_t count
 )
     : colorFormat(format) {
+    const auto& limits = context.capabilities().properties.limits;
+    maxSide = std::min(1u << 14, limits.maxImageDimension2D);
+    maxCells = limits.maxStorageBufferRange;
     initForSdl(window);
     initImguiForVk(window, context, format, count);
 }

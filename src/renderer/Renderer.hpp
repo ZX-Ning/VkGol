@@ -19,7 +19,7 @@ public:
     void drawFrame();
 
 private:
-    void resetGOL(uint32_t size);
+    void resetGOL();
     void setColorFormat(vk::Format format);
     void record(const vkc::PresentFrame& frame, ImDrawData* ui);
     States& state;

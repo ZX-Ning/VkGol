@@ -17,18 +17,18 @@ constexpr vk::ImageSubresourceRange range{
     vk::ImageAspectFlagBits::eColor, 0, 1, 0, 1
 };
 
-vkc::Buffer makeBoard(const vkc::VulkanContext& ctx, uint32_t size) {
+vkc::Buffer makeBoard(const vkc::VulkanContext& ctx, vk::Extent2D extent) {
     return ctx.createBuffer(
-        {size_t(size) * size,
+        {size_t(extent.width) * extent.height,
          Usage::eStorageBuffer | Usage::eTransferSrc | Usage::eTransferDst}
     );
 }
 
-vkc::Texture makeTexture(const vkc::VulkanContext& ctx, uint32_t size) {
+vkc::Texture makeTexture(const vkc::VulkanContext& ctx, vk::Extent2D extent) {
     vkc::GpuImage image(
         ctx.allocator(),
         {.format = vk::Format::eR8Unorm,
-         .extent = {size, size, 1},
+         .extent = {extent.width, extent.height, 1},
          .usage = vk::ImageUsageFlagBits::eTransferDst |
                   vk::ImageUsageFlagBits::eSampled}
     );
@@ -50,12 +50,12 @@ void barrier(vk::raii::CommandBuffer& cmd, vk::MemoryBarrier2 dependency) {
 
 GOLPass::GOLPass(
     const vkc::VulkanContext& ctx,
-    uint32_t size,
+    vk::Extent2D extent,
     std::span<const uint8_t> initial
 )
-    : size(size),
-      buffers{makeBoard(ctx, size), makeBoard(ctx, size)},
-      texture(makeTexture(ctx, size)),
+    : boardExtent(extent),
+      buffers{makeBoard(ctx, extent), makeBoard(ctx, extent)},
+      texture(makeTexture(ctx, extent)),
       layout(ctx.device(), bindings),
       sets{
           layout.allocate(*ctx.descriptorPool()),
@@ -102,9 +102,10 @@ void GOLPass::record(vk::raii::CommandBuffer& cmd) const {
         {*sets[current]},
         {}
     );
-    const uint32_t shape[] = {size, size};
+    const auto [width, height] = boardExtent;
+    const uint32_t shape[] = {width, height};
     cmd.pushConstants<uint32_t>(*pipelineLayout, compute, 0, shape);
-    cmd.dispatch((size + 15) / 16, (size + 15) / 16, 1);
+    cmd.dispatch((width + 15) / 16, (height + 15) / 16, 1);
     barrier(
         cmd,
         {.srcStageMask = Stage::eComputeShader,
@@ -131,7 +132,7 @@ void GOLPass::record(vk::raii::CommandBuffer& cmd) const {
     );
     const vk::BufferImageCopy copy{
         .imageSubresource = {vk::ImageAspectFlagBits::eColor, 0, 0, 1},
-        .imageExtent = {size, size, 1}
+        .imageExtent = {width, height, 1}
     };
     cmd.copyBufferToImage(
         buffers[current ^ 1].handle(),

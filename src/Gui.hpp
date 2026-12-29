@@ -27,6 +27,8 @@ struct Gui {
         uint32_t count
     );
     void initForSdl(vkc::Window& windowApp);
+    uint32_t maxSide;
+    uint32_t maxCells;
     vk::Format colorFormat;
     void setColorFormat(vk::Format format);
     void initImguiForVk(

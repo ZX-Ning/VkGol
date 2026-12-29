@@ -40,14 +40,15 @@ vk::Viewport makeViewport(vk::Extent2D extent) {
     };
 }
 
-glm::mat4 makeSquareTransform(vk::Extent2D extent) {
+glm::mat4 makeBoardTransform(vk::Extent2D extent, vk::Extent2D board) {
     const float width = static_cast<float>(extent.width);
     const float height = static_cast<float>(extent.height);
-    const float side = QUAD_EXTENT_RATIO * std::min(width, height);
+    const float cellSize = QUAD_EXTENT_RATIO *
+                           std::min(width / board.width, height / board.height);
 
     glm::mat4 transform{1.0f};
-    transform[0][0] = side / width;
-    transform[1][1] = side / height;
+    transform[0][0] = board.width * cellSize / width;
+    transform[1][1] = board.height * cellSize / height;
     return transform;
 }
 
@@ -100,7 +101,7 @@ Renderer::Renderer(
     textureSet = std::move(sets[0]);
 
     setColorFormat(presenter.colorFormat());
-    resetGOL(state.golSize);
+    resetGOL();
 }
 
 void Renderer::setColorFormat(vk::Format format) {
@@ -125,13 +126,17 @@ void Renderer::setColorFormat(vk::Format format) {
     colorFormat = format;
 }
 
-void Renderer::resetGOL(uint32_t golSize) {
+void Renderer::resetGOL() {
+    const vk::Extent2D board{
+        static_cast<uint32_t>(state.golSize.x),
+        static_cast<uint32_t>(state.golSize.y)
+    };
     std::bernoulli_distribution aliveDistribution(0.1);
-    std::vector<uint8_t> initialData(static_cast<size_t>(golSize) * golSize);
+    std::vector<uint8_t> initialData(size_t(board.width) * board.height);
     for (uint8_t& cell : initialData) {
         cell = aliveDistribution(randomGenerator()) ? 1 : 0;
     }
-    golPass = std::make_unique<GOLPass>(context, golSize, initialData);
+    golPass = std::make_unique<GOLPass>(context, board, initialData);
     const auto& golTexture = golPass->getTexture();
     const vk::DescriptorImageInfo imageInfo{
         .sampler = *golTexture.sampler(),
@@ -178,7 +183,7 @@ void Renderer::record(const vkc::PresentFrame& frame, ImDrawData* ui) {
         vk::PipelineBindPoint::eGraphics, *pipelineLayout, 0, {*textureSet}, {}
     );
 
-    const glm::mat4 transform = makeSquareTransform(extent);
+    const glm::mat4 transform = makeBoardTransform(extent, golPass->extent());
     cmd.pushConstants(
         *pipelineLayout,
         vk::ShaderStageFlagBits::eVertex,
@@ -195,7 +200,7 @@ void Renderer::drawFrame() {
     auto* ui = imgui.drawImgui(state);
     if (state.resetGOLRequested) {
         context.device().waitIdle();
-        resetGOL(state.golSize);
+        resetGOL();
         state.resetGOLRequested = false;
     }
     bool recorded = false;

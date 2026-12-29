@@ -18,7 +18,7 @@ struct States {
         glm::fvec2 lastMousePos;
         int mouseState{0};
     } inputs;
-    int golSize{64};
+    glm::ivec2 golSize{64, 64};
     bool resetGOLRequested{false};
     bool showImGui{true};
     bool quit{false};
