@@ -1,3 +1,6 @@
+#ifndef CONSTS_HPP
+#define CONSTS_HPP
+
 #include <cstdint>
 
 namespace Consts {
@@ -19,3 +22,5 @@ In GUI Mode, Press left button of the mouse to move camera.
 )";
 
 };  // namespace Consts
+
+#endif // CONSTS_HPP

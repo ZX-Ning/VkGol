@@ -1,27 +1,31 @@
-#pragma once
+#ifndef RENDERER_HPP
+#define RENDERER_HPP
+
 #include "GOLPass.hpp"
 #include "presentation/Presenter.hpp"
 
-struct AppState;
-struct ImguiApp;
+struct States;
+struct Gui;
 struct ImDrawData;
 
-class RenderApp {
+class Renderer {
 public:
-    RenderApp(AppState& state,
-              const vkc::VulkanContext& context,
-              vkc::Presenter& presenter,
-              ImguiApp& imgui);
+    Renderer(
+        States& state,
+        const vkc::VulkanContext& context,
+        vkc::Presenter& presenter,
+        Gui& imgui
+    );
     void drawFrame();
 
 private:
     void resetGOL(uint32_t size);
     void setColorFormat(vk::Format format);
     void record(const vkc::PresentFrame& frame, ImDrawData* ui);
-    AppState& state;
+    States& state;
     const vkc::VulkanContext& context;
     vkc::Presenter& presenter;
-    ImguiApp& imgui;
+    Gui& imgui;
     std::unique_ptr<GOLPass> golPass;
     vkc::Buffer quadVertexBuffer;
     vk::raii::DescriptorSetLayout textureSetLayout{nullptr};
@@ -30,3 +34,5 @@ private:
     vk::raii::Pipeline renderPipeline{nullptr};
     vk::Format colorFormat = vk::Format::eUndefined;
 };
+
+#endif // RENDERER_HPP

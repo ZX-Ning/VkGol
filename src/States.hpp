@@ -1,5 +1,6 @@
-#ifndef APPSTATE_HPP
-#define APPSTATE_HPP
+#ifndef STATES_HPP
+#define STATES_HPP
+
 #include <glm/glm.hpp>
 #include <unordered_map>
 
@@ -7,7 +8,7 @@
 
 struct Scene;
 
-struct AppState {
+struct States {
     RGBAColor clearColor{0.13f, 0.13f, 0.13f, 1.f};
     uint64_t lastRenderTimestamp{0};
 
@@ -23,4 +24,4 @@ struct AppState {
     bool quit{false};
 };
 
-#endif  // APPsTATE_HPP
+#endif // STATES_HPP

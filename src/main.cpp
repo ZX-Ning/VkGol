@@ -4,24 +4,28 @@
 
 #include <print>
 
-#include "AppState.hpp"
 #include "Consts.hpp"
-#include "ImguiApp.hpp"
+#include "Gui.hpp"
+#include "States.hpp"
 #include "presentation/Presenter.hpp"
 #include "presentation/VulkanSetup.hpp"
 #include "presentation/Window.hpp"
-#include "renderer/RenderApp.hpp"
+#include "renderer/Renderer.hpp"
 
 int main() {
     try {
-        AppState state;
+        States state;
         vkc::Window window(Consts::WIDTH, Consts::HEIGHT, Consts::TITLE);
         auto desc = vkc::rendererContextDesc(window);
-        desc.device.requiredCapabilities.push_back(vkc::DeviceCapability::Int8Storage);
+        desc.device.requiredCapabilities.push_back(
+            vkc::DeviceCapability::Int8Storage
+        );
         vkc::VulkanContext context(desc);
         vkc::Presenter presenter(context, *window.getWindowPtr(), 2);
-        ImguiApp imgui(window, context, presenter.colorFormat(), presenter.frameCount());
-        RenderApp renderer(state, context, presenter, imgui);
+        Gui imgui(
+            window, context, presenter.colorFormat(), presenter.frameCount()
+        );
+        Renderer renderer(state, context, presenter, imgui);
         try {
             while (!state.quit) {
                 SDL_Event event;
@@ -39,7 +43,8 @@ int main() {
                 if (state.quit) {
                     break;
                 }
-                if (SDL_GetWindowFlags(window.getWindowPtr()) & SDL_WINDOW_MINIMIZED) {
+                if (SDL_GetWindowFlags(window.getWindowPtr()) &
+                    SDL_WINDOW_MINIMIZED) {
                     SDL_Delay(16);
                     continue;
                 }

@@ -1,11 +1,10 @@
 #ifndef UTILS_HPP
 #define UTILS_HPP
-#include <format>
-
 #include <array>
 #include <cmath>
 #include <cstdint>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <numbers>
 #include <optional>
@@ -34,7 +33,9 @@ using OptRef = std::optional<Ref<T>>;
 inline std::vector<uint8_t> readFile(std::string_view filePath) {
     std::ifstream file(filePath.data(), std::ios::binary);
     if (!file.is_open()) {
-        throw std::runtime_error(std::format("failed to open file {}", filePath));
+        throw std::runtime_error(
+            std::format("failed to open file {}", filePath)
+        );
     }
     size_t fileSize = std::filesystem::file_size(filePath);
     std::vector<uint8_t> buffer(fileSize);
@@ -50,10 +51,7 @@ struct Size2D {
     T height;
     template <class U>
     operator Size2D<U>() {
-        return {
-            static_cast<U>(this->width),
-            static_cast<U>(this->height)
-        };
+        return {static_cast<U>(this->width), static_cast<U>(this->height)};
     }
 };
 

@@ -1,5 +1,6 @@
 #ifndef QUAD_HPP
 #define QUAD_HPP
+
 #include <glm/fwd.hpp>
 #include <glm/glm.hpp>
 #include <vector>
@@ -15,16 +16,23 @@ struct SimpleVertex {
         return {0, sizeof(SimpleVertex), vk::VertexInputRate::eVertex};
     }
 
-    static std::array<vk::VertexInputAttributeDescription, 3> attributeDescriptions() {
+    static std::array<vk::VertexInputAttributeDescription, 3>
+    attributeDescriptions() {
         return {
             vk::VertexInputAttributeDescription{
                 0, 0, vk::Format::eR32G32B32Sfloat, offsetof(SimpleVertex, pos)
             },
             vk::VertexInputAttributeDescription{
-                1, 0, vk::Format::eR32G32B32A32Sfloat, offsetof(SimpleVertex, color)
+                1,
+                0,
+                vk::Format::eR32G32B32A32Sfloat,
+                offsetof(SimpleVertex, color)
             },
             vk::VertexInputAttributeDescription{
-                2, 0, vk::Format::eR32G32Sfloat, offsetof(SimpleVertex, texcoord)
+                2,
+                0,
+                vk::Format::eR32G32Sfloat,
+                offsetof(SimpleVertex, texcoord)
             }
         };
     }
