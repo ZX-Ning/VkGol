@@ -1,5 +1,6 @@
 #include "GOLPass.hpp"
 
+#include "../Consts.hpp"
 #include "../utils.hpp"
 #include "core/RenderPipeline.hpp"
 #include "core/Transfer.hpp"
@@ -55,7 +56,7 @@ GOLPass::GOLPass(
             .setSetLayouts(handle)
             .setPushConstantRanges(shape)
     );
-    auto code = vkc::decodeSpirv(readFile("shaders/gol.spv"));
+    auto code = vkc::decodeSpirv(readFile(Consts::SHADER_GOL_PATH));
     pipeline = vkc::createComputePipeline(
         ctx.device(), {*pipelineLayout, {code, "main", {}}}
     );

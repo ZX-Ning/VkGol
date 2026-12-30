@@ -28,8 +28,8 @@ void Gui::initImguiForVk(
     fontcfg.OversampleV = 2;
     fontcfg.PixelSnapH = true;
     fontcfg.PixelSnapV = true;
-    fontcfg.RasterizerDensity = 0.86f;
-    imguiIo->Fonts->AddFontFromFileTTF(Consts::FONT, 16.f, &fontcfg);
+    fontcfg.RasterizerDensity = Consts::FONT_RASTERIZER_DENSITY;
+    imguiIo->Fonts->AddFontFromFileTTF(Consts::FONT, Consts::FONT_SIZE, &fontcfg);
     ImGuiStyle* style = &ImGui::GetStyle();
 
     // set style
@@ -115,7 +115,7 @@ ImDrawData* Gui::drawImgui() {
         auto& board = state.board;
         int& width = board.requestedSize.x;
         int& height = board.requestedSize.y;
-        const auto maxSide = BoardState::maxSide;
+        const auto maxSide = Consts::MAX_BOARD_SIDE;
         const auto maxCells = board.maxCells;
         const auto dimension = [&](const char* label, int& value, int other) {
             ImGui::PushID(label);
@@ -182,11 +182,11 @@ ImDrawData* Gui::drawImgui() {
 
         ImGui::SeparatorText("Camera");
         ImGui::TextDisabled("Cells from center (+X right, +Y up)");
-        ImGui::DragFloat("Center X", &camera.center.x, 0.1f);
-        ImGui::DragFloat("Center Y", &camera.center.y, 0.1f);
+        ImGui::DragFloat("Center X", &camera.center.x, Consts::CENTER_DRAG_SPEED);
+        ImGui::DragFloat("Center Y", &camera.center.y, Consts::CENTER_DRAG_SPEED);
         float zoom = camera.zoomFactor();
         if (ImGui::SliderFloat(
-                "Zoom", &zoom, Camera2D::MIN_ZOOM, Camera2D::MAX_ZOOM, "%.3fx",
+                "Zoom", &zoom, Consts::MIN_ZOOM, Consts::MAX_ZOOM, "%.3fx",
                 ImGuiSliderFlags_Logarithmic | ImGuiSliderFlags_AlwaysClamp |
                     ImGuiSliderFlags_NoRoundToFormat
             )) {

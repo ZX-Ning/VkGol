@@ -3,10 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace {
-constexpr float FIT_RATIO = 0.95f;
-constexpr float ZOOM_STEP = 1.15f;
-}  // namespace
+#include "Consts.hpp"
 
 void Camera2D::reset() {
     center = glm::vec2{0.0f};
@@ -14,16 +11,16 @@ void Camera2D::reset() {
 }
 
 void Camera2D::setZoom(float value) {
-    factor = std::clamp(value, MIN_ZOOM, MAX_ZOOM);
+    factor = std::clamp(value, Consts::MIN_ZOOM, Consts::MAX_ZOOM);
 }
 
 void Camera2D::zoom(float wheelDelta) {
-    setZoom(factor * std::pow(ZOOM_STEP, wheelDelta));
+    setZoom(factor * std::pow(Consts::ZOOM_STEP, wheelDelta));
 }
 
 float Camera2D::pixelsPerCell(glm::vec2 viewport, glm::vec2 board) const {
     const glm::vec2 fit = viewport / board;
-    return FIT_RATIO * std::min(fit.x, fit.y) * factor;
+    return Consts::FIT_RATIO * std::min(fit.x, fit.y) * factor;
 }
 
 glm::vec2 Camera2D::screenToWorld(

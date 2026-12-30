@@ -4,26 +4,28 @@
 #include <glm/glm.hpp>
 
 #include "Camera2D.hpp"
+#include "Consts.hpp"
 #include "SimulationState.hpp"
 #include "utils.hpp"
 
 struct DisplayState {
     Camera2D camera;
-    RGBAColor clearColor{0.13f, 0.13f, 0.13f, 1.f};
+    RGBAColor clearColor{
+        Consts::BACKGROUND_GRAY, Consts::BACKGROUND_GRAY, Consts::BACKGROUND_GRAY, 1.f
+    };
 };
 
 struct BoardState {
-    static constexpr uint32_t maxSide = 1u << 14;
     uint32_t maxCells;
-    glm::ivec2 size{64, 64};
+    glm::ivec2 size{Consts::DEFAULT_BOARD_WIDTH, Consts::DEFAULT_BOARD_HEIGHT};
     glm::ivec2 requestedSize = size;
     bool resetRequested = false;
 
     bool valid() const {
         const int width = requestedSize.x;
         const int height = requestedSize.y;
-        return width > 0 && height > 0 && uint32_t(width) <= maxSide &&
-               uint32_t(height) <= maxSide &&
+        return width > 0 && height > 0 && uint32_t(width) <= Consts::MAX_BOARD_SIDE &&
+               uint32_t(height) <= Consts::MAX_BOARD_SIDE &&
                uint64_t(width) * height <= maxCells;
     }
 };

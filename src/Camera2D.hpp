@@ -4,9 +4,6 @@
 
 class Camera2D {
 public:
-    static constexpr float MIN_ZOOM = 0.1f;
-    static constexpr float MAX_ZOOM = 256.0f;
-
     void reset();
     void setZoom(float factor);
     float zoomFactor() const { return factor; }

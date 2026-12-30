@@ -21,7 +21,9 @@ int main() {
             vkc::DeviceCapability::Int8Storage
         );
         vkc::VulkanContext context(desc);
-        vkc::Presenter presenter(context, *window.getWindowPtr(), 2);
+        vkc::Presenter presenter(
+            context, *window.getWindowPtr(), Consts::FRAMES_IN_FLIGHT
+        );
         AppState state(context.capabilities().properties.limits.maxStorageBufferRange);
         const auto boardExtent = [](glm::ivec2 size) {
             return vk::Extent2D{uint32_t(size.x), uint32_t(size.y)};
@@ -53,7 +55,7 @@ int main() {
                 if (SDL_GetWindowFlags(window.getWindowPtr()) &
                     SDL_WINDOW_MINIMIZED) {
                     state.minimized = true;
-                    SDL_Delay(16);
+                    SDL_Delay(Consts::MINIMIZED_DELAY_MS);
                     continue;
                 }
                 if (state.minimized) {
@@ -78,7 +80,7 @@ int main() {
                 const bool drawn = result == vkc::DrawResult::Submitted;
                 const bool stepped = simulation.tick();
                 if (!drawn && !stepped) {
-                    SDL_Delay(1);
+                    SDL_Delay(Consts::IDLE_DELAY_MS);
                 }
             }
         }

@@ -2,6 +2,7 @@
 #include <stdexcept>
 
 #include "../src/Camera2D.hpp"
+#include "../src/Consts.hpp"
 
 namespace {
 void checkView(
@@ -17,7 +18,7 @@ void checkView(
     const float cellHeight = sy * viewport.y / board.y;
     if (matrix * glm::vec4(0, 0, 0, 1) != glm::vec4(0, 0, 0, 1) ||
         std::abs(cellWidth / cellHeight - 1.0f) > 1e-5f ||
-        std::abs(glm::max(sx, sy) / (0.95f * expectedZoom) - 1.0f) > 1e-5f) {
+        std::abs(glm::max(sx, sy) / (Consts::FIT_RATIO * expectedZoom) - 1.0f) > 1e-5f) {
         throw std::runtime_error("Unexpected board center, aspect ratio or zoom");
     }
 }
@@ -53,15 +54,15 @@ int main() {
 
     camera.zoom(0.5f);
     camera.zoom(0.5f);
-    checkView(camera, window, board, 1.15f);
-    checkView(camera, {480, 800}, board, 1.15f);
+    checkView(camera, window, board, Consts::ZOOM_STEP);
+    checkView(camera, {480, 800}, board, Consts::ZOOM_STEP);
     camera.zoom(-1.0f);
     checkView(camera, window, board, 1.0f);
 
     camera.zoom(100.0f);
-    checkView(camera, window, board, 256.0f);
+    checkView(camera, window, board, Consts::MAX_ZOOM);
     camera.zoom(-100.0f);
-    checkView(camera, window, board, 0.1f);
+    checkView(camera, window, board, Consts::MIN_ZOOM);
     camera.center = {10.5f, -4.25f};
     camera.setZoom(2.5f);
     if (camera.screenToWorld({600, 360}, window, board) != camera.center ||
@@ -71,7 +72,7 @@ int main() {
     checkAnchor(camera, window, board, {830, 210}, 1.5f);
     checkAnchor(camera, {2100, 1260}, board, {367.5f, 840}, -3);
     checkAnchor(camera, {480, 800}, {17, 31}, {120, 400}, 1);
-    camera.setZoom(Camera2D::MAX_ZOOM);
+    camera.setZoom(Consts::MAX_ZOOM);
     checkAnchor(camera, window, board, {300, 560}, 1);
     camera.reset();
     checkView(camera, window, board, 1.0f);

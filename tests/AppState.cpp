@@ -19,10 +19,11 @@ int main() {
     }
 
     auto& board = state.board;
+    const auto initialSize = board.size;
     for (glm::ivec2 size : {glm::ivec2{0, 1}, {-1, 64}, {128, 65}}) {
         board.requestedSize = size;
         state.requestReset();
-        if (board.resetRequested || board.size != glm::ivec2{64, 64}) {
+        if (board.resetRequested || board.size != initialSize) {
             return 1;
         }
     }
@@ -43,7 +44,7 @@ int main() {
 
     board.requestedSize = {128, 64};
     state.requestReset();
-    if (!board.resetRequested || board.size != glm::ivec2{64, 64}) {
+    if (!board.resetRequested || board.size != initialSize) {
         return 1;
     }
     state.finishReset();

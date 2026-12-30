@@ -3,10 +3,12 @@
 #include <random>
 #include <vector>
 
+#include "../Consts.hpp"
+
 namespace {
 std::vector<uint8_t> randomBoard(vk::Extent2D extent) {
     static std::mt19937 generator(std::random_device{}());
-    std::bernoulli_distribution alive(0.1);
+    std::bernoulli_distribution alive(Consts::INITIAL_ALIVE_PROBABILITY);
     std::vector<uint8_t> cells(size_t(extent.width) * extent.height);
     for (auto& cell : cells) {
         cell = alive(generator);
