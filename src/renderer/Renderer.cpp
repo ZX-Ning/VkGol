@@ -1,12 +1,9 @@
 #include "Renderer.hpp"
 
-#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <glm/glm.hpp>
 #include <random>
-#include <span>
-#include <stdexcept>
-#include <utility>
 #include <vector>
 #include <vulkan/vulkan_raii.hpp>
 
@@ -19,6 +16,15 @@
 #include "core/Transfer.hpp"
 
 namespace {
+
+struct DisplayParams {
+    glm::mat4 transform;
+    uint32_t width;
+    uint32_t height;
+};
+static_assert(offsetof(DisplayParams, width) == 64 && sizeof(DisplayParams) == 72);
+constexpr auto displayStages =
+    vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment;
 
 std::mt19937& randomGenerator() {
     static std::random_device rd;
@@ -57,36 +63,15 @@ Renderer::Renderer(
     vkc::uploadBufferSync(
         context, quadVertexBuffer, asRawBytes(fullScreenQuadVertices)
     );
-    const vk::DescriptorSetLayoutBinding textureBinding{
-        .binding = 0,
-        .descriptorType = vk::DescriptorType::eCombinedImageSampler,
-        .descriptorCount = 1,
-        .stageFlags = vk::ShaderStageFlagBits::eFragment
-    };
-    textureSetLayout = context.device().createDescriptorSetLayout(
-        vk::DescriptorSetLayoutCreateInfo{}.setBindings(textureBinding)
-    );
-
-    const vk::PushConstantRange transformRange{
-        .stageFlags = vk::ShaderStageFlagBits::eVertex,
-        .offset = 0,
-        .size = sizeof(glm::mat4)
-    };
+    resetGOL();
+    const auto boardLayout = golPass->boardLayout();
+    const vk::PushConstantRange displayRange{displayStages, 0, sizeof(DisplayParams)};
     pipelineLayout = context.device().createPipelineLayout(
         vk::PipelineLayoutCreateInfo{}
-            .setSetLayouts({*textureSetLayout})
-            .setPushConstantRanges(transformRange)
+            .setSetLayouts(boardLayout)
+            .setPushConstantRanges(displayRange)
     );
-
-    auto sets = context.device().allocateDescriptorSets({
-        .descriptorPool = *context.descriptorPool(),
-        .descriptorSetCount = 1,
-        .pSetLayouts = &*textureSetLayout,
-    });
-    textureSet = std::move(sets[0]);
-
     setColorFormat(presenter.colorFormat());
-    resetGOL();
 }
 
 void Renderer::setColorFormat(vk::Format format) {
@@ -125,23 +110,6 @@ void Renderer::resetGOL() {
         state.camera.reset();
     }
     golPass = std::make_unique<GOLPass>(context, board, initialData);
-    const auto& golTexture = golPass->getTexture();
-    const vk::DescriptorImageInfo imageInfo{
-        .sampler = *golTexture.sampler(),
-        .imageView = *golTexture.view(),
-        .imageLayout = vk::ImageLayout::eShaderReadOnlyOptimal
-    };
-    context.device().updateDescriptorSets(
-        {vk::WriteDescriptorSet{
-            .dstSet = *textureSet,
-            .dstBinding = 0,
-            .dstArrayElement = 0,
-            .descriptorCount = 1,
-            .descriptorType = vk::DescriptorType::eCombinedImageSampler,
-            .pImageInfo = &imageInfo
-        }},
-        {}
-    );
 }
 
 void Renderer::record(const vkc::PresentFrame& frame, ImDrawData* ui) {
@@ -168,7 +136,7 @@ void Renderer::record(const vkc::PresentFrame& frame, ImDrawData* ui) {
     cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, *renderPipeline);
     cmd.bindVertexBuffers(0, quadVertexBuffer.handle(), {0});
     cmd.bindDescriptorSets(
-        vk::PipelineBindPoint::eGraphics, *pipelineLayout, 0, {*textureSet}, {}
+        vk::PipelineBindPoint::eGraphics, *pipelineLayout, 0, {golPass->boardSet()}, {}
     );
 
     const auto board = golPass->extent();
@@ -176,11 +144,10 @@ void Renderer::record(const vkc::PresentFrame& frame, ImDrawData* ui) {
     const glm::mat4 transform = glm::transpose(state.camera.transform(
         {extent.width, extent.height}, {board.width, board.height}
     ));
+    const DisplayParams params{transform, board.width, board.height};
     cmd.pushConstants(
-        *pipelineLayout,
-        vk::ShaderStageFlagBits::eVertex,
-        0,
-        vk::ArrayProxy<const glm::mat4>{1, &transform}
+        *pipelineLayout, displayStages, 0,
+        vk::ArrayProxy<const DisplayParams>{1, &params}
     );
     cmd.draw(static_cast<uint32_t>(fullScreenQuadVertices.size()), 1, 0, 0);
 

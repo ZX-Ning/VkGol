@@ -28,8 +28,6 @@ private:
     Gui& imgui;
     std::unique_ptr<GOLPass> golPass;
     vkc::Buffer quadVertexBuffer;
-    vk::raii::DescriptorSetLayout textureSetLayout{nullptr};
-    vk::raii::DescriptorSet textureSet{nullptr};
     vk::raii::PipelineLayout pipelineLayout{nullptr};
     vk::raii::Pipeline renderPipeline{nullptr};
     vk::Format colorFormat = vk::Format::eUndefined;

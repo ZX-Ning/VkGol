@@ -193,7 +193,7 @@ Gui::Gui(
 )
     : colorFormat(format) {
     const auto& limits = context.capabilities().properties.limits;
-    maxSide = std::min(1u << 14, limits.maxImageDimension2D);
+    maxSide = 1u << 14;
     maxCells = limits.maxStorageBufferRange;
     initForSdl(window);
     initImguiForVk(window, context, format, count);

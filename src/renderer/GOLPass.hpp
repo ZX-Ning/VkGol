@@ -2,7 +2,7 @@
 #define GOLPASS_HPP
 
 #include "core/BindingLayout.hpp"
-#include "core/Texture.hpp"
+#include "core/Buffer.hpp"
 #include "core/VulkanContext.hpp"
 
 class GOLPass {
@@ -18,21 +18,22 @@ public:
     void record(vk::raii::CommandBuffer& cmd) const;
     void submitted() {
         current ^= 1;
-        initialized = true;
     }
     const vkc::Buffer& board() const {
         return buffers[current];
     }
-    const vkc::Texture& getTexture() const {
-        return texture;
+    vk::DescriptorSetLayout boardLayout() const {
+        return layout.handle();
+    }
+    // Binding 0 reads the input, binding 1 holds this dispatch's output.
+    vk::DescriptorSet boardSet() const {
+        return *sets[current];
     }
 
 private:
     vk::Extent2D boardExtent;
     unsigned current = 0;
-    bool initialized = false;
     vkc::Buffer buffers[2];
-    vkc::Texture texture;
     vkc::BindingLayout layout;
     vk::raii::DescriptorSet sets[2];
     vk::raii::PipelineLayout pipelineLayout{nullptr};
