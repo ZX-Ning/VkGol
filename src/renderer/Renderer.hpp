@@ -7,14 +7,14 @@
 #include "presentation/Presenter.hpp"
 
 class GOLPass;
-struct States;
+struct DisplayState;
 struct Gui;
 struct ImDrawData;
 
 class Renderer {
 public:
     Renderer(
-        States& state,
+        const DisplayState& display,
         const vkc::VulkanContext& context,
         vkc::Presenter& presenter,
         Gui& imgui,
@@ -23,6 +23,9 @@ public:
     // Update only after all draws using the previous boards have completed.
     void bindBoards(const GOLPass& gol);
     vkc::DrawResult tryDraw(const GOLPass& gol);
+    double framesPerSecond() const {
+        return frameRate.perSecond();
+    }
     void resetFrameRate() {
         frameRate.reset();
     }
@@ -30,7 +33,7 @@ public:
 private:
     void setColorFormat(vk::Format format);
     void record(const vkc::PresentFrame& frame, ImDrawData* ui, const GOLPass& gol);
-    States& state;
+    const DisplayState& display;
     const vkc::VulkanContext& context;
     vkc::Presenter& presenter;
     Gui& imgui;

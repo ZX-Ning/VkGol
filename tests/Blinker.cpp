@@ -14,8 +14,8 @@ int main() {
     vkc::VulkanContext ctx(desc);
     {
         using namespace std::chrono_literals;
-        Simulation simulation(ctx, {8, 8});
-        simulation.state().maxRate = 10;
+        SimulationState state{.maxRate = 10};
+        Simulation simulation(ctx, state, {8, 8});
         simulation.resetClock();
         if (simulation.tick()) {
             std::println(stderr, "Unexpected step after clock reset");
@@ -43,8 +43,8 @@ int main() {
         const size_t center = (height - 2) * width + width - 2;
         horizontal[center - 1] = horizontal[center] = horizontal[center + 1] = 1;
         vertical[center - width] = vertical[center] = vertical[center + width] = 1;
-        Simulation simulation(ctx, board, horizontal);
-        auto& state = simulation.state();
+        SimulationState state;
+        Simulation simulation(ctx, state, board, horizontal);
         state.unlimited = true;
         state.paused = true;
         if (simulation.tick() || simulation.generation() != 0) {

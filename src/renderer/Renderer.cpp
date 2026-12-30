@@ -5,7 +5,7 @@
 #include <glm/glm.hpp>
 #include <vulkan/vulkan_raii.hpp>
 
-#include "../States.hpp"
+#include "../AppState.hpp"
 #include "../Consts.hpp"
 #include "../Gui.hpp"
 #include "GOLPass.hpp"
@@ -63,13 +63,13 @@ vk::Viewport makeViewport(vk::Extent2D extent) {
 }  // namespace
 
 Renderer::Renderer(
-    States& state,
+    const DisplayState& display,
     const vkc::VulkanContext& context,
     vkc::Presenter& presenter,
     Gui& imgui,
     const GOLPass& gol
 )
-    : state(state),
+    : display(display),
       context(context),
       presenter(presenter),
       imgui(imgui),
@@ -134,7 +134,7 @@ void Renderer::record(const vkc::PresentFrame& frame, ImDrawData* ui, const GOLP
         .imageLayout = vk::ImageLayout::eColorAttachmentOptimal,
         .loadOp = vk::AttachmentLoadOp::eClear,
         .storeOp = vk::AttachmentStoreOp::eStore,
-        .clearValue = {.color = {state.clearColor.srgbToLinear()}}
+        .clearValue = {.color = {display.clearColor.srgbToLinear()}}
     };
     beforeDraw(cmd);
     cmd.beginRendering(
@@ -156,7 +156,7 @@ void Renderer::record(const vkc::PresentFrame& frame, ImDrawData* ui, const GOLP
 
     const auto board = gol.extent();
     // shader.slang is compiled with -matrix-layout-row-major.
-    const glm::mat4 transform = glm::transpose(state.camera.transform(
+    const glm::mat4 transform = glm::transpose(display.camera.transform(
         {extent.width, extent.height}, {board.width, board.height}
     ));
     const DisplayParams params{transform, board.width, board.height};
@@ -175,7 +175,7 @@ vkc::DrawResult Renderer::tryDraw(const GOLPass& gol) {
     const auto result = presenter.tryDraw([&](const vkc::PresentFrame& frame) {
         setColorFormat(frame.colorFormat);
         imgui.setColorFormat(frame.colorFormat);
-        auto* ui = imgui.drawImgui(state, gol.extent(), frameRate.perSecond());
+        auto* ui = imgui.drawImgui();
         record(frame, ui, gol);
     });
     frameRate.update(result == vkc::DrawResult::Submitted);

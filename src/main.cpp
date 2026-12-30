@@ -6,7 +6,7 @@
 
 #include "Consts.hpp"
 #include "Gui.hpp"
-#include "States.hpp"
+#include "AppState.hpp"
 #include "presentation/Presenter.hpp"
 #include "presentation/VulkanSetup.hpp"
 #include "presentation/Window.hpp"
@@ -15,7 +15,6 @@
 
 int main() {
     try {
-        States state;
         vkc::Window window(Consts::WIDTH, Consts::HEIGHT, Consts::TITLE);
         auto desc = vkc::rendererContextDesc(window);
         desc.device.requiredCapabilities.push_back(
@@ -23,18 +22,17 @@ int main() {
         );
         vkc::VulkanContext context(desc);
         vkc::Presenter presenter(context, *window.getWindowPtr(), 2);
-        const auto boardExtent = [&] {
-            return vk::Extent2D{uint32_t(state.golSize.x), uint32_t(state.golSize.y)};
+        AppState state(context.capabilities().properties.limits.maxStorageBufferRange);
+        const auto boardExtent = [](glm::ivec2 size) {
+            return vk::Extent2D{uint32_t(size.x), uint32_t(size.y)};
         };
-        Simulation simulation(context, boardExtent());
+        Simulation simulation(context, state.simulation, boardExtent(state.board.size));
         Gui imgui(
-            window, context, presenter.colorFormat(), presenter.frameCount(),
-            simulation
+            window, context, presenter.colorFormat(), presenter.frameCount(), state
         );
-        Renderer renderer(state, context, presenter, imgui, simulation.pass());
+        Renderer renderer(state.display, context, presenter, imgui, simulation.pass());
         simulation.resetClock();
         renderer.resetFrameRate();
-        bool minimized = false;
         try {
             while (!state.quit) {
                 SDL_Event event;
@@ -54,25 +52,26 @@ int main() {
                 }
                 if (SDL_GetWindowFlags(window.getWindowPtr()) &
                     SDL_WINDOW_MINIMIZED) {
-                    minimized = true;
+                    state.minimized = true;
                     SDL_Delay(16);
                     continue;
                 }
-                if (minimized) {
+                if (state.minimized) {
                     simulation.resetClock();
                     renderer.resetFrameRate();
-                    minimized = false;
+                    state.minimized = false;
                 }
 
+                state.updateStats({
+                    simulation.generation(), simulation.stepsPerSecond(),
+                    renderer.framesPerSecond()
+                });
                 const auto result = renderer.tryDraw(simulation.pass());
-                if (state.resetGOLRequested) {
-                    if (simulation.pass().extent() != boardExtent()) {
-                        state.camera.reset();
-                    }
-                    simulation.reset(boardExtent());
+                if (state.board.resetRequested) {
+                    simulation.reset(boardExtent(state.board.requestedSize));
                     renderer.bindBoards(simulation.pass());
                     renderer.resetFrameRate();
-                    state.resetGOLRequested = false;
+                    state.finishReset();
                     continue;
                 }
 

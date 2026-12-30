@@ -15,15 +15,21 @@ std::vector<uint8_t> randomBoard(vk::Extent2D extent) {
 }
 }  // namespace
 
-Simulation::Simulation(const vkc::VulkanContext& context, vk::Extent2D extent)
-    : Simulation(context, extent, randomBoard(extent)) {}
+Simulation::Simulation(
+    const vkc::VulkanContext& context,
+    SimulationState& controls,
+    vk::Extent2D extent
+)
+    : Simulation(context, controls, extent, randomBoard(extent)) {}
 
 Simulation::Simulation(
     const vkc::VulkanContext& context,
+    SimulationState& controls,
     vk::Extent2D extent,
     std::span<const uint8_t> initial
 )
     : context(context),
+      controls(controls),
       golPass(std::make_unique<GOLPass>(context, extent, initial)),
       pool(context.createCommandPool()),
       slots{vkc::CommandSlot(context, pool), vkc::CommandSlot(context, pool)} {}
