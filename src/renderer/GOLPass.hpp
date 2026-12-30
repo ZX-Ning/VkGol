@@ -15,19 +15,18 @@ public:
     vk::Extent2D extent() const {
         return boardExtent;
     }
-    void record(vk::raii::CommandBuffer& cmd) const;
+    void recordCompute(vk::raii::CommandBuffer& cmd) const;
     void submitted() {
         current ^= 1;
     }
     const vkc::Buffer& board() const {
         return buffers[current];
     }
-    vk::DescriptorSetLayout boardLayout() const {
-        return layout.handle();
+    const vkc::Buffer& board(unsigned index) const {
+        return buffers[index];
     }
-    // Binding 0 reads the input, binding 1 holds this dispatch's output.
-    vk::DescriptorSet boardSet() const {
-        return *sets[current];
+    unsigned currentIndex() const {
+        return current;
     }
 
 private:

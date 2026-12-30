@@ -11,7 +11,6 @@ struct Scene;
 
 struct States {
     RGBAColor clearColor{0.13f, 0.13f, 0.13f, 1.f};
-    uint64_t lastRenderTimestamp{0};
 
     struct InputState {
         std::unordered_map<int, int> keyState;

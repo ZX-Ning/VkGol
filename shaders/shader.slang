@@ -10,8 +10,7 @@ struct VertexOutput {
     float2 uv;
 };
 
-// Binding 1 is the current dispatch's output in both ping-pong sets.
-[[vk_binding(1, 0)]]
+[[vk_binding(0, 0)]]
 StructuredBuffer<int8_t> board;
 
 struct DisplayParams {

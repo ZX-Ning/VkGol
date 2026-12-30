@@ -11,6 +11,7 @@
 #include "presentation/VulkanSetup.hpp"
 #include "presentation/Window.hpp"
 #include "renderer/Renderer.hpp"
+#include "renderer/Simulation.hpp"
 
 int main() {
     try {
@@ -22,10 +23,18 @@ int main() {
         );
         vkc::VulkanContext context(desc);
         vkc::Presenter presenter(context, *window.getWindowPtr(), 2);
+        const auto boardExtent = [&] {
+            return vk::Extent2D{uint32_t(state.golSize.x), uint32_t(state.golSize.y)};
+        };
+        Simulation simulation(context, boardExtent());
         Gui imgui(
-            window, context, presenter.colorFormat(), presenter.frameCount()
+            window, context, presenter.colorFormat(), presenter.frameCount(),
+            simulation
         );
-        Renderer renderer(state, context, presenter, imgui);
+        Renderer renderer(state, context, presenter, imgui, simulation.pass());
+        simulation.resetClock();
+        renderer.resetFrameRate();
+        bool minimized = false;
         try {
             while (!state.quit) {
                 SDL_Event event;
@@ -45,10 +54,33 @@ int main() {
                 }
                 if (SDL_GetWindowFlags(window.getWindowPtr()) &
                     SDL_WINDOW_MINIMIZED) {
+                    minimized = true;
                     SDL_Delay(16);
                     continue;
                 }
-                renderer.drawFrame();
+                if (minimized) {
+                    simulation.resetClock();
+                    renderer.resetFrameRate();
+                    minimized = false;
+                }
+
+                const auto result = renderer.tryDraw(simulation.pass());
+                if (state.resetGOLRequested) {
+                    if (simulation.pass().extent() != boardExtent()) {
+                        state.camera.reset();
+                    }
+                    simulation.reset(boardExtent());
+                    renderer.bindBoards(simulation.pass());
+                    renderer.resetFrameRate();
+                    state.resetGOLRequested = false;
+                    continue;
+                }
+
+                const bool drawn = result == vkc::DrawResult::Submitted;
+                const bool stepped = simulation.tick();
+                if (!drawn && !stepped) {
+                    SDL_Delay(1);
+                }
             }
         }
         catch (...) {

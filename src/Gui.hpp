@@ -14,6 +14,7 @@ struct Window;
 class VulkanContext;
 }  // namespace vkc
 struct States;
+class Simulation;
 
 namespace vk::raii {
 class CommandBuffer;
@@ -24,12 +25,14 @@ struct Gui {
         vkc::Window& window,
         vkc::VulkanContext& context,
         vk::Format format,
-        uint32_t count
+        uint32_t count,
+        Simulation& simulation
     );
     void initForSdl(vkc::Window& windowApp);
     uint32_t maxSide;
     uint32_t maxCells;
     vk::Format colorFormat;
+    Simulation& simulation;
     void setColorFormat(vk::Format format);
     void initImguiForVk(
         vkc::Window& windowApp,
@@ -37,7 +40,7 @@ struct Gui {
         vk::Format format,
         uint32_t imageCount
     );
-    ImDrawData* drawImgui(States& state, vk::Extent2D board);
+    ImDrawData* drawImgui(States& state, vk::Extent2D board, double framesPerSecond);
     bool wantMouse();
     void renderVk(ImDrawData* drawData, vk::raii::CommandBuffer& cmd);
     ~Gui();

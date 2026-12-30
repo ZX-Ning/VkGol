@@ -1,9 +1,12 @@
 #ifndef RENDERER_HPP
 #define RENDERER_HPP
 
-#include "GOLPass.hpp"
+#include "../RateCounter.hpp"
+#include "core/BindingLayout.hpp"
+#include "core/Buffer.hpp"
 #include "presentation/Presenter.hpp"
 
+class GOLPass;
 struct States;
 struct Gui;
 struct ImDrawData;
@@ -14,19 +17,26 @@ public:
         States& state,
         const vkc::VulkanContext& context,
         vkc::Presenter& presenter,
-        Gui& imgui
+        Gui& imgui,
+        const GOLPass& gol
     );
-    void drawFrame();
+    // Update only after all draws using the previous boards have completed.
+    void bindBoards(const GOLPass& gol);
+    vkc::DrawResult tryDraw(const GOLPass& gol);
+    void resetFrameRate() {
+        frameRate.reset();
+    }
 
 private:
-    void resetGOL();
     void setColorFormat(vk::Format format);
-    void record(const vkc::PresentFrame& frame, ImDrawData* ui);
+    void record(const vkc::PresentFrame& frame, ImDrawData* ui, const GOLPass& gol);
     States& state;
     const vkc::VulkanContext& context;
     vkc::Presenter& presenter;
     Gui& imgui;
-    std::unique_ptr<GOLPass> golPass;
+    RateCounter frameRate;
+    vkc::BindingLayout displayLayout;
+    vk::raii::DescriptorSet displaySets[2];
     vkc::Buffer quadVertexBuffer;
     vk::raii::PipelineLayout pipelineLayout{nullptr};
     vk::raii::Pipeline renderPipeline{nullptr};

@@ -16,6 +16,10 @@ xmake build learn_vulkan
 xmake run learn_vulkan
 ```
 
+Simulation and presentation share one Vulkan queue. Each loop polls for a drawable frame and independently tries to submit a generation. Two compute slots bound the number of pending steps. The display reads the most recently submitted board directly from the two alternating storage buffers.
+
+**Max gen/s** caps the simulation at 60 generations per second by default. Each successful step starts a new interval, so delays never trigger catch-up steps. **Unlimited** removes the rate limit. **Pause** keeps the camera and display active, and **Step** advances one generation while paused. Generation and both rates count successful queue submissions. Minimizing suspends the simulation.
+
 Scroll outside the controls to zoom around the pointer. Drag **Center X** and **Center Y** to place a board location at the center of the window. Coordinates are in cells from the board center, with positive X to the right and positive Y up. **Zoom** changes magnification around that center. Ctrl-click a value to type it directly.
 
 **Reset View** fits the board without restarting the simulation. Resizing the window or resetting the same grid preserves the view. Changing the grid dimensions and clicking **Reset** fits the new board to the window.
@@ -24,7 +28,9 @@ Press Esc to toggle the controls. Enter the grid width and height independently 
 
 Run the camera transform and zoom tests with `xmake build camera_test && xmake run camera_test`.
 
-Run the two-generation GPU readback test without a window using `xmake build blinker && xmake run blinker`.
+Run the rate counter tests with `xmake build clock_test && xmake run clock_test`.
+
+Run the scheduling and multi-generation GPU readback tests without a window using `xmake build blinker && xmake run blinker`.
 
 ## AI Disclosure
 

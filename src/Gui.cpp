@@ -7,6 +7,7 @@
 #include <vulkan/vulkan_raii.hpp>
 
 #include "States.hpp"
+#include "renderer/Simulation.hpp"
 #include "Consts.hpp"
 #include "core/RenderPipeline.hpp"
 #include "core/VulkanContext.hpp"
@@ -90,7 +91,7 @@ void Gui::initImguiForVk(
     ImGui_ImplVulkan_Init(&initInfo);
 }
 
-ImDrawData* Gui::drawImgui(States& state, vk::Extent2D board) {
+ImDrawData* Gui::drawImgui(States& state, vk::Extent2D board, double framesPerSecond) {
     ImGui_ImplSDL3_NewFrame();
     ImGui_ImplVulkan_NewFrame();
     ImGui::NewFrame();
@@ -155,6 +156,27 @@ ImDrawData* Gui::drawImgui(States& state, vk::Extent2D board) {
         }
         ImGui::EndDisabled();
 
+        ImGui::SeparatorText("Simulation");
+        ImGui::Text("Generation: %llu", static_cast<unsigned long long>(simulation.generation()));
+        ImGui::Text("Submitted: %.1f gen/s   %.1f FPS",
+                    simulation.stepsPerSecond(), framesPerSecond);
+        auto& controls = simulation.state();
+        ImGui::BeginDisabled(controls.unlimited);
+        ImGui::InputInt("Max gen/s", &controls.maxRate);
+        controls.maxRate = std::max(1, controls.maxRate);
+        ImGui::EndDisabled();
+        ImGui::Checkbox("Unlimited", &controls.unlimited);
+        if (ImGui::Button(controls.paused ? "Resume" : "Pause")) {
+            controls.paused = !controls.paused;
+            controls.stepRequested = false;
+        }
+        ImGui::SameLine();
+        ImGui::BeginDisabled(!controls.paused || controls.stepRequested);
+        if (ImGui::Button("Step")) {
+            controls.stepRequested = true;
+        }
+        ImGui::EndDisabled();
+
         ImGui::SeparatorText("Camera");
         ImGui::TextDisabled("Cells from center (+X right, +Y up)");
         ImGui::DragFloat("Center X", &camera.center.x, 0.1f);
@@ -189,9 +211,10 @@ Gui::Gui(
     vkc::Window& window,
     vkc::VulkanContext& context,
     vk::Format format,
-    uint32_t count
+    uint32_t count,
+    Simulation& simulation
 )
-    : colorFormat(format) {
+    : colorFormat(format), simulation(simulation) {
     const auto& limits = context.capabilities().properties.limits;
     maxSide = 1u << 14;
     maxCells = limits.maxStorageBufferRange;

@@ -11,7 +11,7 @@ using Usage = vk::BufferUsageFlagBits;
 constexpr auto compute = vk::ShaderStageFlagBits::eCompute;
 constexpr vkc::DescriptorBinding bindings[] = {
     {0, vk::DescriptorType::eStorageBuffer, compute},
-    {1, vk::DescriptorType::eStorageBuffer, compute | vk::ShaderStageFlagBits::eFragment}
+    {1, vk::DescriptorType::eStorageBuffer, compute}
 };
 
 vkc::Buffer makeBoard(const vkc::VulkanContext& ctx, vk::Extent2D extent) {
@@ -61,34 +61,29 @@ GOLPass::GOLPass(
     );
 }
 
-void GOLPass::record(vk::raii::CommandBuffer& cmd) const {
-    // Both presenter slots share the boards. Finish earlier reads before reuse.
+void GOLPass::recordCompute(vk::raii::CommandBuffer& cmd) const {
+    // Order consecutive generations, including across queue submissions.
     constexpr auto rw = Access::eShaderRead | Access::eShaderWrite;
     barrier(
         cmd,
-        {.srcStageMask = Stage::eComputeShader | Stage::eFragmentShader |
-                         Stage::eTransfer,
-         .srcAccessMask = rw | Access::eTransferRead | Access::eTransferWrite,
-         .dstStageMask = Stage::eComputeShader,
-         .dstAccessMask = rw}
+        {
+            .srcStageMask = Stage::eComputeShader | Stage::eTransfer,
+            .srcAccessMask =
+                rw | Access::eTransferRead | Access::eTransferWrite,
+            .dstStageMask = Stage::eComputeShader,
+            .dstAccessMask = rw,
+        }
     );
     cmd.bindPipeline(vk::PipelineBindPoint::eCompute, *pipeline);
     cmd.bindDescriptorSets(
         vk::PipelineBindPoint::eCompute,
         *pipelineLayout,
         0,
-        {boardSet()},
+        {*sets[current]},
         {}
     );
     const auto [width, height] = boardExtent;
     const uint32_t shape[] = {width, height};
     cmd.pushConstants<uint32_t>(*pipelineLayout, compute, 0, shape);
     cmd.dispatch((width + 15) / 16, (height + 15) / 16, 1);
-    barrier(
-        cmd,
-        {.srcStageMask = Stage::eComputeShader,
-         .srcAccessMask = Access::eShaderWrite,
-         .dstStageMask = Stage::eFragmentShader,
-         .dstAccessMask = Access::eShaderRead}
-    );
 }

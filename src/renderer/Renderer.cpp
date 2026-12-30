@@ -3,8 +3,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <glm/glm.hpp>
-#include <random>
-#include <vector>
 #include <vulkan/vulkan_raii.hpp>
 
 #include "../States.hpp"
@@ -17,6 +15,31 @@
 
 namespace {
 
+using Stage = vk::PipelineStageFlagBits2;
+using Access = vk::AccessFlagBits2;
+constexpr vkc::DescriptorBinding displayBindings[] = {
+    {0, vk::DescriptorType::eStorageBuffer, vk::ShaderStageFlagBits::eFragment}
+};
+
+void beforeDraw(vk::raii::CommandBuffer& cmd) {
+    const vk::MemoryBarrier2 dependency{
+        .srcStageMask = Stage::eComputeShader,
+        .srcAccessMask = Access::eShaderWrite,
+        .dstStageMask = Stage::eFragmentShader,
+        .dstAccessMask = Access::eShaderRead,
+    };
+    cmd.pipelineBarrier2(vk::DependencyInfo{}.setMemoryBarriers(dependency));
+}
+
+void afterDraw(vk::raii::CommandBuffer& cmd) {
+    // Finish fragment reads before a later dispatch reuses either buffer.
+    const vk::MemoryBarrier2 dependency{
+        .srcStageMask = Stage::eFragmentShader,
+        .dstStageMask = Stage::eComputeShader,
+    };
+    cmd.pipelineBarrier2(vk::DependencyInfo{}.setMemoryBarriers(dependency));
+}
+
 struct DisplayParams {
     glm::mat4 transform;
     uint32_t width;
@@ -25,12 +48,6 @@ struct DisplayParams {
 static_assert(offsetof(DisplayParams, width) == 64 && sizeof(DisplayParams) == 72);
 constexpr auto displayStages =
     vk::ShaderStageFlagBits::eVertex | vk::ShaderStageFlagBits::eFragment;
-
-std::mt19937& randomGenerator() {
-    static std::random_device rd;
-    static std::mt19937 generator(rd());
-    return generator;
-}
 
 vk::Viewport makeViewport(vk::Extent2D extent) {
     return {
@@ -49,12 +66,18 @@ Renderer::Renderer(
     States& state,
     const vkc::VulkanContext& context,
     vkc::Presenter& presenter,
-    Gui& imgui
+    Gui& imgui,
+    const GOLPass& gol
 )
     : state(state),
       context(context),
       presenter(presenter),
       imgui(imgui),
+      displayLayout(context.device(), displayBindings),
+      displaySets{
+          displayLayout.allocate(*context.descriptorPool()),
+          displayLayout.allocate(*context.descriptorPool())
+      },
       quadVertexBuffer(context.createBuffer(
           {getVectorSize(fullScreenQuadVertices),
            vk::BufferUsageFlagBits::eVertexBuffer |
@@ -63,8 +86,8 @@ Renderer::Renderer(
     vkc::uploadBufferSync(
         context, quadVertexBuffer, asRawBytes(fullScreenQuadVertices)
     );
-    resetGOL();
-    const auto boardLayout = golPass->boardLayout();
+    bindBoards(gol);
+    const auto boardLayout = displayLayout.handle();
     const vk::PushConstantRange displayRange{displayStages, 0, sizeof(DisplayParams)};
     pipelineLayout = context.device().createPipelineLayout(
         vk::PipelineLayoutCreateInfo{}
@@ -72,6 +95,13 @@ Renderer::Renderer(
             .setPushConstantRanges(displayRange)
     );
     setColorFormat(presenter.colorFormat());
+}
+
+void Renderer::bindBoards(const GOLPass& gol) {
+    for (unsigned i = 0; i < 2; ++i) {
+        const vkc::BufferBinding binding{0, gol.board(i)};
+        displayLayout.updateBufferBindings(*displaySets[i], {&binding, 1});
+    }
 }
 
 void Renderer::setColorFormat(vk::Format format) {
@@ -96,23 +126,7 @@ void Renderer::setColorFormat(vk::Format format) {
     colorFormat = format;
 }
 
-void Renderer::resetGOL() {
-    const vk::Extent2D board{
-        static_cast<uint32_t>(state.golSize.x),
-        static_cast<uint32_t>(state.golSize.y)
-    };
-    std::bernoulli_distribution aliveDistribution(0.1);
-    std::vector<uint8_t> initialData(size_t(board.width) * board.height);
-    for (uint8_t& cell : initialData) {
-        cell = aliveDistribution(randomGenerator()) ? 1 : 0;
-    }
-    if (golPass && golPass->extent() != board) {
-        state.camera.reset();
-    }
-    golPass = std::make_unique<GOLPass>(context, board, initialData);
-}
-
-void Renderer::record(const vkc::PresentFrame& frame, ImDrawData* ui) {
+void Renderer::record(const vkc::PresentFrame& frame, ImDrawData* ui, const GOLPass& gol) {
     auto& cmd = frame.cmd;
     const auto extent = frame.extent;
     const vk::RenderingAttachmentInfo colorAttachment{
@@ -122,6 +136,7 @@ void Renderer::record(const vkc::PresentFrame& frame, ImDrawData* ui) {
         .storeOp = vk::AttachmentStoreOp::eStore,
         .clearValue = {.color = {state.clearColor.srgbToLinear()}}
     };
+    beforeDraw(cmd);
     cmd.beginRendering(
         vk::RenderingInfo{
             .renderArea = {.offset = {0, 0}, .extent = extent},
@@ -136,10 +151,10 @@ void Renderer::record(const vkc::PresentFrame& frame, ImDrawData* ui) {
     cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, *renderPipeline);
     cmd.bindVertexBuffers(0, quadVertexBuffer.handle(), {0});
     cmd.bindDescriptorSets(
-        vk::PipelineBindPoint::eGraphics, *pipelineLayout, 0, {golPass->boardSet()}, {}
+        vk::PipelineBindPoint::eGraphics, *pipelineLayout, 0, {*displaySets[gol.currentIndex()]}, {}
     );
 
-    const auto board = golPass->extent();
+    const auto board = gol.extent();
     // shader.slang is compiled with -matrix-layout-row-major.
     const glm::mat4 transform = glm::transpose(state.camera.transform(
         {extent.width, extent.height}, {board.width, board.height}
@@ -153,24 +168,16 @@ void Renderer::record(const vkc::PresentFrame& frame, ImDrawData* ui) {
 
     imgui.renderVk(ui, cmd);
     cmd.endRendering();
+    afterDraw(cmd);
 }
 
-void Renderer::drawFrame() {
-    auto* ui = imgui.drawImgui(state, golPass->extent());
-    if (state.resetGOLRequested) {
-        context.device().waitIdle();
-        resetGOL();
-        state.resetGOLRequested = false;
-    }
-    bool recorded = false;
-    presenter.draw([&](const vkc::PresentFrame& frame) {
+vkc::DrawResult Renderer::tryDraw(const GOLPass& gol) {
+    const auto result = presenter.tryDraw([&](const vkc::PresentFrame& frame) {
         setColorFormat(frame.colorFormat);
         imgui.setColorFormat(frame.colorFormat);
-        golPass->record(frame.cmd);
-        record(frame, ui);
-        recorded = true;
+        auto* ui = imgui.drawImgui(state, gol.extent(), frameRate.perSecond());
+        record(frame, ui, gol);
     });
-    if (recorded) {
-        golPass->submitted();
-    }
+    frameRate.update(result == vkc::DrawResult::Submitted);
+    return result;
 }
